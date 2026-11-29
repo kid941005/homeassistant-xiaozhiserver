@@ -2,7 +2,7 @@
 
 > 把 **Home Assistant** 的实体与服务封装成标准 **MCP（Model Context Protocol）** 工具，供 **小智（xiaozhi-server）** 通过 **MCP 接入点** 用自然语言查询和控制智能家居设备。
 
-**当前版本：v1.16.0** · Python 3.12 · 传输方式：**stdio MCP server + WebSocket bridge** · 单容器部署（MCP bridge + WebUI）
+**当前版本：v1.16.1** · Python 3.12 · 传输方式：**stdio MCP server + WebSocket bridge** · 单容器部署（MCP bridge + WebUI）
 
 ---
 
@@ -213,8 +213,8 @@ docker compose logs -f homeassistant-xiaozhiserver
 看到以下日志表示 bridge 已连上小智：
 
 ```text
-2026-01-01 12:00:00.123 INFO    v1.16.0 MCP_PIPE [-] MCP接入点连接成功
-2026-01-01 12:00:00.456 INFO    v1.16.0 MCP_PIPE [-] 已启动 MCP server：...
+2026-01-01 12:00:00.123 INFO    v1.16.1 MCP_PIPE [-] MCP接入点连接成功
+2026-01-01 12:00:00.456 INFO    v1.16.1 MCP_PIPE [-] 已启动 MCP server：...
 ```
 
 WebUI 地址：`http://<宿主机IP>:8099/`（端口由 `WEBUI_PORT` 决定），首次打开会跳转登录页，输入 `.env` 的 `WEBUI_TOKEN` 后才能进入。compose 使用 `network_mode: host`，因此没有 `ports` 映射；如需只允许本机访问，把 `.env` 的 `WEBUI_HOST` 设为 `127.0.0.1`。
@@ -513,6 +513,7 @@ docker run --user "${PUID:-1000}:${PGID:-1000}" \
 | `set_temperature` | 设置温度（climate） | 摄氏度 |
 | `set_hvac_mode` | 切换空调模式（climate） | `heat` / `cool` / `auto` 等 |
 | `set_fan_mode` | 切换风速模式（climate） | 设备支持的模式名 |
+| `set_swing_mode` | 切换摆风模式（climate） | 设备 `swing_modes` 中的名称，如 `vertical` / `off` |
 | `set_color_temp` | 设置色温（light） | 开尔文 |
 | `set_color` | 设置颜色（light） | `#RRGGBB`、`r,g,b` 或 `[r,g,b]` |
 | `set_effect` | 设置灯效（light，如日光/月光） | 设备 `effect_list` 中的名称 |
@@ -524,13 +525,13 @@ docker run --user "${PUID:-1000}:${PGID:-1000}" \
 | light | turn_on, turn_off, toggle, set_brightness, set_color_temp, set_color, set_effect |
 | switch / fan / input_boolean / automation | turn_on, turn_off, toggle；fan 另支持 set_percentage |
 | cover | open, close, stop, set_position, turn_on, turn_off |
-| climate | turn_on, turn_off, set_temperature, set_hvac_mode, set_fan_mode |
+| climate | turn_on, turn_off, set_temperature, set_hvac_mode, set_fan_mode, set_swing_mode |
 | media_player | turn_on, turn_off, play, pause, stop, continue, resume, set_volume, volume_mute, volume_unmute |
 | vacuum | turn_on, turn_off, stop, pause, continue, resume |
 | lock | lock, unlock |
 | scene / script | turn_on |
 
-返回的 `actions` 会按设备的 `supported_features`、`supported_color_modes`、`effect_list` 与温度/色温范围过滤，避免暴露设备不支持的动作；`vacuum` 也按能力位过滤。
+返回的 `actions` 会按设备的 `supported_features`、`supported_color_modes`、`effect_list`、`swing_modes` 与温度/色温范围过滤，避免暴露设备不支持的动作；`vacuum` 也按能力位过滤。
 
 `control_devices` 参数为 `entities`（string 列表，最多 20 个）、`action`、`value`、`confirm_token`；同一 `action` 批量执行，返回 `count`、合并后的中文 `response` 与逐设备 `results`，单个设备失败会收集到 `errors` 而不中断其余设备。重复目标自动去重并在 `deduplicated` 返回；整批受 `CONTROL_BATCH_TIMEOUT` 总时限约束：超时且尚未下发的条目返回 `status=not_sent`、`code=batch_timeout`，已下发但未在时限内确认的条目返回 `status=accepted_pending`、`code=pending_confirmation`。
 
@@ -646,6 +647,7 @@ docker run --user "${PUID:-1000}:${PGID:-1000}" \
 | 客厅灯现在开着吗？ | `get_device_state` | `{"entity":"客厅灯"}` | 返回状态与关键属性 |
 | 把客厅灯亮度调到 50% | `control_device` | `{"entity":"客厅灯","action":"set_brightness","value":50}` | 控制成功，直接播报中文结果 |
 | 把主卧灯调成日光 | `control_device` | `{"entity":"主卧灯","action":"set_effect","value":"日光"}` | 映射 `light.turn_on` + `effect`，回读校验 |
+| 空调摆风调成上下扫风 | `control_device` | `{"entity":"空调","action":"set_swing_mode","value":"vertical"}` | 映射 `climate.set_swing_mode` + `swing_mode`，回读校验 |
 | 关掉电风扇 | `control_device` | `{"entity":"电风扇","action":"turn_off"}` | 返回 `action: "RESPONSE"` 与中文 `response` |
 | 打开窗帘 | `control_device` | `{"entity":"窗帘","action":"open"}` | 映射 `cover.open_cover` |
 | 打开大门门锁 | `control_device` | `{"entity":"大门门锁","action":"unlock"}` | 首次返回 `confirmation_required`，不执行 |
@@ -761,6 +763,7 @@ bash tests/run_local_test.sh
 
 | 版本 | 主要变化 |
 |---|---|
+| v1.16.1 | 新增 `set_swing_mode` 空调摆风控制：按设备 `swing_modes` 设置上下/左右/关闭摆风，`get_device_state` 返回 `swing_modes` |
 | v1.16.0 | 新增 `set_effect` 灯效控制：支持按 `effect_list` 设置日光/月光等效果，`get_device_state` 返回 `effect`/`effect_list` |
 | v1.15.18 | 第十轮复核补丁：entity_id 拼音 `cheku` 无名称时仍判危；令牌容量满时拒绝新签发并返回 `confirm_capacity_exceeded`，不淘汰有效令牌 |
 | v1.15.17 | 第九轮复核补丁：中文“车库”名称纳入危险识别（含百叶窗式车库）；活动确认令牌严格不超过 512 上限 |

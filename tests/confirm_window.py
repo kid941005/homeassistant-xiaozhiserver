@@ -288,6 +288,7 @@ def check_invalid_attributes() -> None:
          {"min_color_temp_kelvin": 2000, "max_color_temp_kelvin": 6500}, "色温超上限被拒绝"),
         ({"hvac_mode": "dry"}, {"hvac_modes": ["off", "heat", "cool"]}, "不支持的空调模式被拒绝"),
         ({"fan_mode": "turbo"}, {"fan_modes": ["low", "high"]}, "不支持的风速被拒绝"),
+        ({"swing_mode": "horizontal"}, {"swing_modes": ["off", "vertical"]}, "不支持的摆风模式被拒绝"),
         ({"brightness_pct": 1000}, {}, "亮度百分比超范围被拒绝"),
         ({"volume_level": 2}, {}, "音量超范围被拒绝"),
         ({"position": 999}, {}, "位置超范围被拒绝"),
@@ -309,6 +310,14 @@ def check_invalid_attributes() -> None:
         check(exc.code == "invalid_value", "不在 effect_list 的效果被拒绝")
     else:
         raise AssertionError("不在 effect_list 的效果未被拒绝")
+    validate_action_attributes("climate", {"swing_mode": "vertical"}, {"swing_modes": ["off", "vertical"]})
+    check(True, "swing_modes 内的摆风模式通过校验")
+    try:
+        validate_action_attributes("climate", {"swing_mode": "horizontal"}, {"swing_modes": ["off", "vertical"]})
+    except HAError as exc:
+        check(exc.code == "invalid_value", "不在 swing_modes 的摆风模式被拒绝")
+    else:
+        raise AssertionError("不在 swing_modes 的摆风模式未被拒绝")
     try:
         _rgb_components([1.5, 2, 3])
     except HAError as exc:
@@ -349,6 +358,13 @@ def check_filter_actions() -> None:
     check(no_effect == ["turn_on"], "未报告 effect_list 的灯具不暴露 set_effect")
     empty_effect = _filter_actions("light", ["turn_on", "set_effect"], {"effect_list": []})
     check(empty_effect == ["turn_on"], "effect_list 为空时不暴露 set_effect")
+    swing_climate = _filter_actions("climate", ["turn_on", "set_swing_mode"],
+                                    {"swing_modes": ["off", "vertical"]})
+    check("set_swing_mode" in swing_climate, "报告 swing_modes 的空调暴露 set_swing_mode")
+    no_swing = _filter_actions("climate", ["turn_on", "set_swing_mode"], {})
+    check(no_swing == ["turn_on"], "未报告 swing_modes 的空调不暴露 set_swing_mode")
+    empty_swing = _filter_actions("climate", ["turn_on", "set_swing_mode"], {"swing_modes": []})
+    check(empty_swing == ["turn_on"], "swing_modes 为空时不暴露 set_swing_mode")
 
 
 def check_invalid_number(value, action: str, label: str) -> None:
@@ -377,6 +393,15 @@ async def run() -> None:
         check(exc.code == "missing_value", "set_effect 空效果被拒绝")
     else:
         raise AssertionError("set_effect 空效果未被拒绝")
+    sd, svc, extra = build_service("set_swing_mode", "climate", " vertical ")
+    check((sd, svc, extra) == ("climate", "set_swing_mode", {"swing_mode": "vertical"}),
+          "set_swing_mode 映射为 climate.set_swing_mode + swing_mode")
+    try:
+        build_service("set_swing_mode", "climate", "  ")
+    except HAError as exc:
+        check(exc.code == "missing_value", "set_swing_mode 空模式被拒绝")
+    else:
+        raise AssertionError("set_swing_mode 空模式未被拒绝")
     for cn_name in ("主卧窗", "厨房门", "阳台门", "入户门", "庭院门",
                     "停车场道闸", "小区闸机", "起落杆"):
         check(_danger_flags("cover.x", {"friendly_name": cn_name})[0],

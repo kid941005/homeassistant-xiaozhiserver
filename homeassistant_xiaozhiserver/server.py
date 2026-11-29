@@ -37,6 +37,7 @@ mcp = MCPServer(
         "只有名称不明确、需要确认设备能力或设备不存在时才查列表/服务（action 见工具描述，"
         "value 用于亮度/音量/温度/灯效等，控制后自动回读校验状态与属性）；"
         "灯具的日光/月光等效果用 set_effect，value 传设备 effect_list 中的名称；"
+        "空调摆风用 set_swing_mode，value 传设备 swing_modes 中的名称（如 vertical/off）；"
         "对 lock、alarm_control_panel 以及车库门/门窗类 cover 等危险设备的操作会先返回 "
         "confirmation_required 与 confirm_token；必须让用户明确确认后，带 confirm_token 再调用一次；"
         "需要执行上述未覆盖的任意 HA 服务时用 call_service（服务名 + 参数 JSON）；"
@@ -238,6 +239,7 @@ async def control_device(entity: str, action: str, value: Optional[Any] = None,
         set_temperature    value=目标温度（摄氏度，climate）
         set_hvac_mode      value=模式名（climate，如 heat/cool/auto）
         set_fan_mode       value=风速名（climate）
+        set_swing_mode     value=摆风模式（climate，如 vertical/off，需在 swing_modes 中）
         set_color_temp     value=色温（开尔文，light）
         set_color          value=颜色 #RRGGBB、"r,g,b" 或 [r,g,b]（light）
         set_effect         value=灯效名称（light，如 日光/月光，需在设备 effect_list 中）
@@ -251,7 +253,7 @@ async def control_device(entity: str, action: str, value: Optional[Any] = None,
     返回 verified 与 verification（attempts/checks/mismatches/elapsed_ms）。
     若 HA 接受调用但未达预期会明确返回 mismatch 或 no_change；scene/script 等无状态
     服务无法回读时返回 accepted，避免误判失败。
-    适用场景：「把客厅灯亮度调到 50」「主卧灯调成日光」「关掉风扇」「空调设到 26 度」「电视音量 30」。
+    适用场景：「把客厅灯亮度调到 50」「主卧灯调成日光」「关掉风扇」「空调设到 26 度」「空调打开上下扫风」「电视音量 30」。
     设备名称能直接匹配时不需要先调 list_devices；只有名称不明确或设备不存在时才先查询。
     """
     return await get_device_service().control_device(**locals())

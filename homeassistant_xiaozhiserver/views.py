@@ -12,7 +12,7 @@ from .service import DOMAIN_ACTIONS, _domain_of, _friendly_name
 KEY_ATTRIBUTES = {
     "friendly_name", "device_class", "unit_of_measurement", "icon",
     "brightness", "color_mode", "color_temp_kelvin", "rgb_color", "supported_color_modes",
-    "effect", "effect_list",
+    "effect", "effect_list", "swing_modes",
     "volume_level", "is_volume_muted", "media_title", "media_artist", "source",
     "temperature", "current_temperature", "target_temp_high", "target_temp_low",
     "hvac_mode", "hvac_action", "fan_mode", "swing_mode", "preset_mode",
@@ -113,6 +113,9 @@ def _filter_actions(domain: str, actions: list, attributes: dict) -> list:
         hvac_modes = attrs.get("hvac_modes")
         if "set_hvac_mode" in out and isinstance(hvac_modes, list) and not hvac_modes:
             out.remove("set_hvac_mode")
+        swing_modes = attrs.get("swing_modes")
+        if "set_swing_mode" in out and (not isinstance(swing_modes, list) or not swing_modes):
+            out.remove("set_swing_mode")
     elif domain == "media_player":
         if features is not None:
             mapping = {"play": 16384, "pause": 1, "stop": 4096, "set_volume": 4,

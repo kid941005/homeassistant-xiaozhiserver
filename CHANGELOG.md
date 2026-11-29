@@ -4,6 +4,15 @@
 
 发布说明与镜像信息见 [GitHub Releases](https://github.com/kid941005/homeassistant-xiaozhiserver/releases)。
 
+## [1.16.1] - 2026-11-29
+
+### 新增
+- 新增 `set_swing_mode` 控制动作：climate 可按设备 `swing_modes` 设置摆风（上下/左右/关闭），映射 `climate.set_swing_mode` + `swing_mode`；下发前按 `swing_modes` 枚举校验。
+- `get_device_state` 关键属性新增 `swing_modes`；`actions` 仅在 `swing_modes` 非空时暴露 `set_swing_mode`。
+
+### 测试
+- 新增 `set_swing_mode` 服务映射、`swing_modes` 枚举校验、缺失/空列表能力过滤回归。
+
 ## [1.16.0] - 2026-11-29
 
 ### 新增

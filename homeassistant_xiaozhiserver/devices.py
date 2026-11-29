@@ -529,6 +529,7 @@ class DeviceService:
             set_position       value=开合百分比 0-100（cover）
             set_hvac_mode      value=模式名（climate，如 heat/cool/auto）
             set_fan_mode       value=风速名（climate，如 low/high/auto）
+            set_swing_mode     value=摆风模式（climate，如 vertical/off，需在 swing_modes 中）
             set_volume         value=音量百分比 0-100（media_player）
             volume_mute/volume_unmute  静音/取消静音
             set_temperature    value=目标温度（摄氏度，climate）

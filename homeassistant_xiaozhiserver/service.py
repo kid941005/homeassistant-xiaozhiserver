@@ -42,7 +42,7 @@ def _accepts_force(get_state: Any) -> bool:
 SUPPORTED_ACTIONS = [
     "turn_on", "turn_off", "toggle", "open", "close", "stop", "pause", "continue", "resume", "play",
     "set_brightness", "set_percentage", "set_position", "set_volume", "volume_mute", "volume_unmute",
-    "set_temperature", "set_hvac_mode", "set_fan_mode", "set_color_temp", "set_color", "set_effect",
+    "set_temperature", "set_hvac_mode", "set_fan_mode", "set_swing_mode", "set_color_temp", "set_color", "set_effect",
     "lock", "unlock",
 ]
 
@@ -55,7 +55,7 @@ DOMAIN_ACTIONS = {
     "input_boolean": ["turn_on", "turn_off", "toggle"],
     "automation": ["turn_on", "turn_off", "toggle"],
     "cover": ["open", "close", "stop", "set_position", "turn_on", "turn_off"],
-    "climate": ["turn_on", "turn_off", "set_temperature", "set_hvac_mode", "set_fan_mode"],
+    "climate": ["turn_on", "turn_off", "set_temperature", "set_hvac_mode", "set_fan_mode", "set_swing_mode"],
     "media_player": ["turn_on", "turn_off", "play", "pause", "stop", "continue", "resume",
                      "set_volume", "volume_mute", "volume_unmute"],
     "vacuum": ["turn_on", "turn_off", "stop", "pause", "continue", "resume"],
@@ -161,6 +161,11 @@ def _voice_message(name: str, action: str, status: str, after: Optional[dict],
                 return name + "风速已调到" + v + "%。"
             return name + "风速已调整。"
         if label == "调摆风":
+            mode = str(p.get("swing_mode") or "").strip()
+            if mode:
+                swing_labels = {"off": "关闭", "vertical": "上下扫风",
+                                "horizontal": "左右扫风", "both": "上下左右扫风"}
+                return name + "摆风已设为" + swing_labels.get(mode, mode) + "。"
             return name + "摆风已调整。"
         if label == "调模式":
             return name + "模式已切换。"
@@ -427,6 +432,14 @@ def validate_action_attributes(domain: str, extra: dict, attributes: Any) -> Non
         if isinstance(modes, list) and modes and extra.get("fan_mode") not in modes:
             raise HAError("invalid_value", "设备不支持风速 " + str(extra.get("fan_mode"))
                           + "；可用风速：" + ", ".join(str(m) for m in modes) + "。")
+    if "swing_mode" in extra:
+        modes = attrs.get("swing_modes")
+        if isinstance(modes, list):
+            if not modes:
+                raise HAError("invalid_value", "该设备未报告可用摆风模式，无法设置 swing_mode。")
+            if extra.get("swing_mode") not in modes:
+                raise HAError("invalid_value", "设备不支持摆风模式 " + str(extra.get("swing_mode"))
+                              + "；可用摆风模式：" + ", ".join(str(m) for m in modes) + "。")
     if "effect" in extra:
         effects = attrs.get("effect_list")
         if isinstance(effects, list):
@@ -878,6 +891,9 @@ def build_service(action: str, domain: str, value: Any) -> tuple:
     if a == "set_fan_mode":
         _need_value(a, value)
         return "climate", "set_fan_mode", {"fan_mode": str(value).strip()}
+    if a == "set_swing_mode":
+        _need_value(a, value)
+        return "climate", "set_swing_mode", {"swing_mode": str(value).strip()}
     if a == "set_brightness":
         _need_value(a, value)
         pct = _clamp_pct(value)
