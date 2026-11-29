@@ -301,6 +301,14 @@ def check_invalid_attributes() -> None:
             check(exc.code == "invalid_value", label)
         else:
             raise AssertionError(label + "（未拒绝 " + repr(extra) + "）")
+    validate_action_attributes("light", {"effect": "日光"}, {"effect_list": ["日光", "月光"]})
+    check(True, "effect_list 内的效果通过校验")
+    try:
+        validate_action_attributes("light", {"effect": "阅读"}, {"effect_list": ["日光", "月光"]})
+    except HAError as exc:
+        check(exc.code == "invalid_value", "不在 effect_list 的效果被拒绝")
+    else:
+        raise AssertionError("不在 effect_list 的效果未被拒绝")
     try:
         _rgb_components([1.5, 2, 3])
     except HAError as exc:
@@ -334,6 +342,13 @@ def check_filter_actions() -> None:
     full_climate = _filter_actions("climate", ["turn_on", "turn_off", "set_temperature"],
                                    {"supported_features": 1})
     check("set_temperature" in full_climate, "支持单值目标温度时保留 set_temperature")
+    effect_light = _filter_actions("light", ["turn_on", "set_effect"],
+                                   {"effect_list": ["日光", "月光"]})
+    check("set_effect" in effect_light, "报告 effect_list 的灯具暴露 set_effect")
+    no_effect = _filter_actions("light", ["turn_on", "set_effect"], {})
+    check(no_effect == ["turn_on"], "未报告 effect_list 的灯具不暴露 set_effect")
+    empty_effect = _filter_actions("light", ["turn_on", "set_effect"], {"effect_list": []})
+    check(empty_effect == ["turn_on"], "effect_list 为空时不暴露 set_effect")
 
 
 def check_invalid_number(value, action: str, label: str) -> None:
@@ -353,6 +368,15 @@ async def run() -> None:
     check_invalid_number(float("inf"), "set_color_temp", "set_color_temp 拒绝 Infinity")
     check_invalid_attributes()
     check_filter_actions()
+    sd, svc, extra = build_service("set_effect", "light", " 日光 ")
+    check((sd, svc, extra) == ("light", "turn_on", {"effect": "日光"}),
+          "set_effect 映射为 light.turn_on + effect")
+    try:
+        build_service("set_effect", "light", "  ")
+    except HAError as exc:
+        check(exc.code == "missing_value", "set_effect 空效果被拒绝")
+    else:
+        raise AssertionError("set_effect 空效果未被拒绝")
     for cn_name in ("主卧窗", "厨房门", "阳台门", "入户门", "庭院门",
                     "停车场道闸", "小区闸机", "起落杆"):
         check(_danger_flags("cover.x", {"friendly_name": cn_name})[0],

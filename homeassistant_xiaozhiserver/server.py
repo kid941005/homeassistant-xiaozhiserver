@@ -35,7 +35,8 @@ mcp = MCPServer(
         "常规控制直接用 control_device 并传用户说的设备名称，不要先 list_devices；"
         "一次控制多个设备用 control_devices（同一 action，只做一次危险确认）；"
         "只有名称不明确、需要确认设备能力或设备不存在时才查列表/服务（action 见工具描述，"
-        "value 用于亮度/音量/温度等，控制后自动回读校验状态与属性）；"
+        "value 用于亮度/音量/温度/灯效等，控制后自动回读校验状态与属性）；"
+        "灯具的日光/月光等效果用 set_effect，value 传设备 effect_list 中的名称；"
         "对 lock、alarm_control_panel 以及车库门/门窗类 cover 等危险设备的操作会先返回 "
         "confirmation_required 与 confirm_token；必须让用户明确确认后，带 confirm_token 再调用一次；"
         "需要执行上述未覆盖的任意 HA 服务时用 call_service（服务名 + 参数 JSON）；"
@@ -239,6 +240,7 @@ async def control_device(entity: str, action: str, value: Optional[Any] = None,
         set_fan_mode       value=风速名（climate）
         set_color_temp     value=色温（开尔文，light）
         set_color          value=颜色 #RRGGBB、"r,g,b" 或 [r,g,b]（light）
+        set_effect         value=灯效名称（light，如 日光/月光，需在设备 effect_list 中）
       value   动作参数，按 action 需要提供：数字（亮度/音量百分比、温度、色温）、
               颜色（#RRGGBB 或 "r,g,b"，也可传 [r,g,b] 数组）。
       confirm_token 危险设备二次确认令牌。门锁/安防面板/车库门等危险设备首次调用会返回
@@ -249,7 +251,7 @@ async def control_device(entity: str, action: str, value: Optional[Any] = None,
     返回 verified 与 verification（attempts/checks/mismatches/elapsed_ms）。
     若 HA 接受调用但未达预期会明确返回 mismatch 或 no_change；scene/script 等无状态
     服务无法回读时返回 accepted，避免误判失败。
-    适用场景：「把客厅灯亮度调到 50」「关掉风扇」「空调设到 26 度」「电视音量 30」。
+    适用场景：「把客厅灯亮度调到 50」「主卧灯调成日光」「关掉风扇」「空调设到 26 度」「电视音量 30」。
     设备名称能直接匹配时不需要先调 list_devices；只有名称不明确或设备不存在时才先查询。
     """
     return await get_device_service().control_device(**locals())

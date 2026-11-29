@@ -12,6 +12,7 @@ from .service import DOMAIN_ACTIONS, _domain_of, _friendly_name
 KEY_ATTRIBUTES = {
     "friendly_name", "device_class", "unit_of_measurement", "icon",
     "brightness", "color_mode", "color_temp_kelvin", "rgb_color", "supported_color_modes",
+    "effect", "effect_list",
     "volume_level", "is_volume_muted", "media_title", "media_artist", "source",
     "temperature", "current_temperature", "target_temp_high", "target_temp_low",
     "hvac_mode", "hvac_action", "fan_mode", "swing_mode", "preset_mode",
@@ -85,6 +86,11 @@ def _filter_actions(domain: str, actions: list, attributes: dict) -> list:
                     out.remove("set_color")
             elif features is not None and not (features & 16):
                 out.remove("set_color")
+        if "set_effect" in out:
+            effects = attrs.get("effect_list")
+            # 只有明确报告了非空效果列表才暴露 set_effect；缺失或空列表视为不支持。
+            if not isinstance(effects, list) or not effects:
+                out.remove("set_effect")
     elif domain == "cover":
         if features is not None:
             mapping = {"open": 1, "close": 2, "stop": 8, "set_position": 4,

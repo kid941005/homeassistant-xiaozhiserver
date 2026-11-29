@@ -42,13 +42,14 @@ def _accepts_force(get_state: Any) -> bool:
 SUPPORTED_ACTIONS = [
     "turn_on", "turn_off", "toggle", "open", "close", "stop", "pause", "continue", "resume", "play",
     "set_brightness", "set_percentage", "set_position", "set_volume", "volume_mute", "volume_unmute",
-    "set_temperature", "set_hvac_mode", "set_fan_mode", "set_color_temp", "set_color", "lock", "unlock",
+    "set_temperature", "set_hvac_mode", "set_fan_mode", "set_color_temp", "set_color", "set_effect",
+    "lock", "unlock",
 ]
 
 # 各设备类型内置支持的控制动作（与 build_service 对齐）。不在表内的类型视为“无内置控制”，
 # 仍可用 list_services + call_service 直接调用任意 HA 服务。
 DOMAIN_ACTIONS = {
-    "light": ["turn_on", "turn_off", "toggle", "set_brightness", "set_color_temp", "set_color"],
+    "light": ["turn_on", "turn_off", "toggle", "set_brightness", "set_color_temp", "set_color", "set_effect"],
     "switch": ["turn_on", "turn_off", "toggle"],
     "fan": ["turn_on", "turn_off", "toggle", "set_percentage"],
     "input_boolean": ["turn_on", "turn_off", "toggle"],
@@ -89,6 +90,7 @@ _ACTION_LABELS = {
     "set_percentage": "调风速", "set_speed": "调风速",
     "volume_mute": "静音", "volume_unmute": "取消静音",
     "set_temperature": "调温", "set_color_temp": "调色温", "set_color": "调颜色",
+    "set_effect": "调效果",
     "lock": "上锁", "unlock": "解锁", "set_hvac_mode": "切换模式",
     "set_fan_mode": "调风速", "set_swing_mode": "调摆风", "set_preset_mode": "调模式",
     "set_humidity": "调湿度", "set_position": "调位置", "set_cover_position": "调位置",
@@ -186,6 +188,11 @@ def _voice_message(name: str, action: str, status: str, after: Optional[dict],
                 return name + "色温已调到" + v + "K。"
         if label == "调颜色":
             return name + "颜色已调整。"
+        if label == "调效果":
+            effect = p.get("effect")
+            if effect:
+                return name + "已切换到" + str(effect) + "。"
+            return name + "效果已调整。"
         if label == "静音":
             return name + "已静音。"
         if label == "取消静音":
@@ -420,6 +427,14 @@ def validate_action_attributes(domain: str, extra: dict, attributes: Any) -> Non
         if isinstance(modes, list) and modes and extra.get("fan_mode") not in modes:
             raise HAError("invalid_value", "设备不支持风速 " + str(extra.get("fan_mode"))
                           + "；可用风速：" + ", ".join(str(m) for m in modes) + "。")
+    if "effect" in extra:
+        effects = attrs.get("effect_list")
+        if isinstance(effects, list):
+            if not effects:
+                raise HAError("invalid_value", "该设备未报告可用效果，无法设置 effect。")
+            if extra.get("effect") not in effects:
+                raise HAError("invalid_value", "设备不支持效果 " + str(extra.get("effect"))
+                              + "；可用效果：" + ", ".join(str(e) for e in effects) + "。")
 
 
 def _expected_attributes(payload: dict) -> dict:
@@ -898,6 +913,9 @@ def build_service(action: str, domain: str, value: Any) -> tuple:
     if a == "set_color":
         _need_value(a, value)
         return "light", "turn_on", {"rgb_color": _parse_color(value)}
+    if a == "set_effect":
+        _need_value(a, value)
+        return "light", "turn_on", {"effect": str(value).strip()}
     raise HAError(
         "unsupported_action",
         "不支持的控制动作：" + str(action) + "。可用动作：" + ", ".join(SUPPORTED_ACTIONS),

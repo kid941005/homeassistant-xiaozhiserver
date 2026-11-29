@@ -4,9 +4,14 @@
 
 发布说明与镜像信息见 [GitHub Releases](https://github.com/kid941005/homeassistant-xiaozhiserver/releases)。
 
-## [Unreleased]
+## [1.16.0] - 2026-11-29
 
-暂无计划中的变更。
+### 新增
+- 新增 `set_effect` 控制动作：light 可按设备 `effect_list` 设置灯效（如日光/月光），映射 `light.turn_on` + `effect`；下发前按 `effect_list` 校验枚举，避免把不支持的灯效发给 HA。
+- `get_device_state` 关键属性新增 `effect` / `effect_list`；`actions` 仅在 `effect_list` 非空时暴露 `set_effect`。
+
+### 测试
+- 新增 `set_effect` 服务映射、`effect_list` 枚举校验、缺失/空列表能力过滤回归。
 
 ## [1.15.18] - 2026-11-27
 

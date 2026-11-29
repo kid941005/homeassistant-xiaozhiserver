@@ -534,6 +534,7 @@ class DeviceService:
             set_temperature    value=目标温度（摄氏度，climate）
             set_color_temp     value=色温（开尔文，light）
             set_color          value=颜色 #RRGGBB、"r,g,b" 或 [r,g,b]（light）
+            set_effect         value=灯效名称（light，如 日光/月光，需在 effect_list 中）
           value   动作参数，按 action 需要提供：数字（亮度/音量百分比、温度、色温）、
                   颜色（#RRGGBB 或 "r,g,b"，也可传 [r,g,b] 数组）。
           confirm_token 危险设备二次确认令牌。门锁/安防面板/车库门等危险设备首次调用会返回
@@ -543,7 +544,7 @@ class DeviceService:
         控制后会在超时窗口内轮询回读，校验状态 + 亮度/温度/音量/颜色等属性是否达到预期，
         返回 verified 与 verification（attempts/checks/mismatches/elapsed_ms）。
         若 HA 接受调用但未达预期会明确返回 mismatch 或 no_change，避免静默假成功。
-        适用场景：「把客厅灯亮度调到 50」「关掉风扇」「空调设到 26 度」「电视音量 30」。
+        适用场景：「把客厅灯亮度调到 50」「主卧灯调成日光」「关掉风扇」「空调设到 26 度」「电视音量 30」。
         设备名称能直接匹配时不需要先调 list_devices；只有名称不明确或设备不存在时才先查询。
         """
         dispatch_state = {"dispatched": False}
