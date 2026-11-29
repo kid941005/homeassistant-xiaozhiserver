@@ -6,13 +6,13 @@ from typing import Any, Optional
 
 from .config import EXCLUDED_DEVICE_KEYWORDS, EXCLUDED_DOMAINS
 from .danger import _danger_info
-from .service import DOMAIN_ACTIONS, _domain_of, _friendly_name
+from .service import DOMAIN_ACTIONS, _domain_of, _friendly_name, _manual_fan_modes
 
 # get_device_state 默认返回的关键属性；避免媒体/摄像头等实体把巨大 attributes 全塞给 LLM。
 KEY_ATTRIBUTES = {
     "friendly_name", "device_class", "unit_of_measurement", "icon",
     "brightness", "color_mode", "color_temp_kelvin", "rgb_color", "supported_color_modes",
-    "effect", "effect_list", "swing_modes",
+    "effect", "effect_list", "swing_modes", "fan_modes",
     "volume_level", "is_volume_muted", "media_title", "media_artist", "source",
     "temperature", "current_temperature", "target_temp_high", "target_temp_low",
     "hvac_mode", "hvac_action", "fan_mode", "swing_mode", "preset_mode",
@@ -116,6 +116,8 @@ def _filter_actions(domain: str, actions: list, attributes: dict) -> list:
         swing_modes = attrs.get("swing_modes")
         if "set_swing_mode" in out and (not isinstance(swing_modes, list) or not swing_modes):
             out.remove("set_swing_mode")
+        if "set_percentage" in out and not _manual_fan_modes(attrs):
+            out.remove("set_percentage")
     elif domain == "media_player":
         if features is not None:
             mapping = {"play": 16384, "pause": 1, "stop": 4096, "set_volume": 4,

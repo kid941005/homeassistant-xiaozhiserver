@@ -55,7 +55,7 @@ DOMAIN_ACTIONS = {
     "input_boolean": ["turn_on", "turn_off", "toggle"],
     "automation": ["turn_on", "turn_off", "toggle"],
     "cover": ["open", "close", "stop", "set_position", "turn_on", "turn_off"],
-    "climate": ["turn_on", "turn_off", "set_temperature", "set_hvac_mode", "set_fan_mode", "set_swing_mode"],
+    "climate": ["turn_on", "turn_off", "set_temperature", "set_hvac_mode", "set_fan_mode", "set_swing_mode", "set_percentage"],
     "media_player": ["turn_on", "turn_off", "play", "pause", "stop", "continue", "resume",
                      "set_volume", "volume_mute", "volume_unmute"],
     "vacuum": ["turn_on", "turn_off", "stop", "pause", "continue", "resume"],
@@ -159,6 +159,9 @@ def _voice_message(name: str, action: str, status: str, after: Optional[dict],
             v = _num_text(p.get("percentage"))
             if v:
                 return name + "风速已调到" + v + "%。"
+            mode = str(p.get("fan_mode") or "").strip()
+            if mode:
+                return name + "风速已调到" + mode + "档。"
             return name + "风速已调整。"
         if label == "调摆风":
             mode = str(p.get("swing_mode") or "").strip()
@@ -824,7 +827,53 @@ def _parse_color(value: Any) -> list:
     return rgb
 
 
-def build_service(action: str, domain: str, value: Any) -> tuple:
+_AUTO_FAN_MODES = {"auto", "automatic", "自动", "自动风", "自动模式"}
+_OFF_FAN_MODES = {"off", "关闭", "关", "停止"}
+_FAN_MODE_RANKS = {
+    "低": 0, "低速": 0, "低档": 0, "弱": 0, "最小": 0, "low": 0, "1": 0, "一档": 0, "1档": 0,
+    "中": 1, "中速": 1, "中档": 1, "medium": 1, "mid": 1, "2": 1, "二档": 1, "2档": 1,
+    "高": 2, "高速": 2, "高档": 2, "强": 2, "最大": 2, "high": 2, "3": 2, "三档": 2, "3档": 2,
+    "turbo": 3, "强力": 3, "超强": 3, "强劲": 3,
+}
+
+
+def _manual_fan_modes(attributes: Any) -> list:
+    """返回可用于百分比映射的手动风速档位；排除 auto/off，并按已知档位排序。"""
+    attrs = attributes if isinstance(attributes, dict) else {}
+    modes = attrs.get("fan_modes")
+    if not isinstance(modes, list):
+        return []
+    out: list = []
+    for raw in modes:
+        mode = str(raw).strip()
+        if not mode:
+            continue
+        norm = mode.lower()
+        if norm in _AUTO_FAN_MODES or norm in _OFF_FAN_MODES:
+            continue
+        if mode not in out:
+            out.append(mode)
+    ranks = [_FAN_MODE_RANKS.get(mode.lower()) for mode in out]
+    if out and all(rank is not None for rank in ranks):
+        out = [mode for _, mode in sorted(zip(ranks, out), key=lambda item: item[0])]
+    return out
+
+
+def _fan_percentage_to_mode(value: Any, attributes: Any) -> str:
+    """把 0-100 的风速百分比映射到设备最近的手动档位。
+
+    HA climate 只暴露离散的 fan_modes，没有百分比服务；这里按档位顺序等分区间，
+    0 映射到最低档而不是关机，100 映射到最高档。
+    """
+    pct = _clamp_pct(value)
+    modes = _manual_fan_modes(attributes)
+    if not modes:
+        raise HAError("invalid_value", "设备未报告可用的手动风速档位，无法按百分比调节；请改用 set_fan_mode 指定模式名。")
+    index = min(len(modes) - 1, int(pct * len(modes) / 100))
+    return modes[index]
+
+
+def build_service(action: str, domain: str, value: Any, attributes: Optional[dict] = None) -> tuple:
     """把通用动作翻译为 (service_domain, service, extra_data)。"""
     a = (action or "").strip().lower()
     if a == "turn_on":
@@ -881,7 +930,11 @@ def build_service(action: str, domain: str, value: Any) -> tuple:
         return "media_player", "media_play", {}
     if a == "set_percentage":
         _need_value(a, value)
-        return "fan", "set_percentage", {"percentage": _clamp_pct(value)}
+        pct = _clamp_pct(value)
+        if domain == "climate":
+            # climate 没有百分比服务，映射到最近的手动风速档位。
+            return "climate", "set_fan_mode", {"fan_mode": _fan_percentage_to_mode(pct, attributes)}
+        return "fan", "set_percentage", {"percentage": pct}
     if a == "set_position":
         _need_value(a, value)
         return "cover", "set_position", {"position": _clamp_pct(value)}

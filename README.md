@@ -2,7 +2,7 @@
 
 > 把 **Home Assistant** 的实体与服务封装成标准 **MCP（Model Context Protocol）** 工具，供 **小智（xiaozhi-server）** 通过 **MCP 接入点** 用自然语言查询和控制智能家居设备。
 
-**当前版本：v1.16.1** · Python 3.12 · 传输方式：**stdio MCP server + WebSocket bridge** · 单容器部署（MCP bridge + WebUI）
+**当前版本：v1.16.2** · Python 3.12 · 传输方式：**stdio MCP server + WebSocket bridge** · 单容器部署（MCP bridge + WebUI）
 
 ---
 
@@ -213,8 +213,8 @@ docker compose logs -f homeassistant-xiaozhiserver
 看到以下日志表示 bridge 已连上小智：
 
 ```text
-2026-01-01 12:00:00.123 INFO    v1.16.1 MCP_PIPE [-] MCP接入点连接成功
-2026-01-01 12:00:00.456 INFO    v1.16.1 MCP_PIPE [-] 已启动 MCP server：...
+2026-01-01 12:00:00.123 INFO    v1.16.2 MCP_PIPE [-] MCP接入点连接成功
+2026-01-01 12:00:00.456 INFO    v1.16.2 MCP_PIPE [-] 已启动 MCP server：...
 ```
 
 WebUI 地址：`http://<宿主机IP>:8099/`（端口由 `WEBUI_PORT` 决定），首次打开会跳转登录页，输入 `.env` 的 `WEBUI_TOKEN` 后才能进入。compose 使用 `network_mode: host`，因此没有 `ports` 映射；如需只允许本机访问，把 `.env` 的 `WEBUI_HOST` 设为 `127.0.0.1`。
@@ -506,7 +506,7 @@ docker run --user "${PUID:-1000}:${PGID:-1000}" \
 | `open` / `close` / `stop` / `pause` / `continue` / `resume` / `play` | 按设备能力映射 | — |
 | `lock` / `unlock` | 上锁 / 解锁（lock） | — |
 | `set_brightness` | 设置亮度（light）；`0` 等价于关闭 | 0–100 |
-| `set_percentage` | 设置风速百分比（fan） | 0–100 |
+| `set_percentage` | 设置风速百分比（fan 精确百分比；climate 按手动档位映射到最近档位） | 0–100 |
 | `set_position` | 设置开合位置（cover） | 0–100 |
 | `set_volume` | 设置音量（media_player） | 0–100 |
 | `volume_mute` / `volume_unmute` | 静音 / 取消静音 | — |
@@ -525,7 +525,7 @@ docker run --user "${PUID:-1000}:${PGID:-1000}" \
 | light | turn_on, turn_off, toggle, set_brightness, set_color_temp, set_color, set_effect |
 | switch / fan / input_boolean / automation | turn_on, turn_off, toggle；fan 另支持 set_percentage |
 | cover | open, close, stop, set_position, turn_on, turn_off |
-| climate | turn_on, turn_off, set_temperature, set_hvac_mode, set_fan_mode, set_swing_mode |
+| climate | turn_on, turn_off, set_temperature, set_hvac_mode, set_fan_mode, set_swing_mode, set_percentage |
 | media_player | turn_on, turn_off, play, pause, stop, continue, resume, set_volume, volume_mute, volume_unmute |
 | vacuum | turn_on, turn_off, stop, pause, continue, resume |
 | lock | lock, unlock |
@@ -648,6 +648,7 @@ docker run --user "${PUID:-1000}:${PGID:-1000}" \
 | 把客厅灯亮度调到 50% | `control_device` | `{"entity":"客厅灯","action":"set_brightness","value":50}` | 控制成功，直接播报中文结果 |
 | 把主卧灯调成日光 | `control_device` | `{"entity":"主卧灯","action":"set_effect","value":"日光"}` | 映射 `light.turn_on` + `effect`，回读校验 |
 | 空调摆风调成上下扫风 | `control_device` | `{"entity":"空调","action":"set_swing_mode","value":"vertical"}` | 映射 `climate.set_swing_mode` + `swing_mode`，回读校验 |
+| 空调风速调到 60% | `control_device` | `{"entity":"空调","action":"set_percentage","value":60}` | climate 无百分比服务，按 0–100 映射到最近手动档位（如中档），回读校验 |
 | 关掉电风扇 | `control_device` | `{"entity":"电风扇","action":"turn_off"}` | 返回 `action: "RESPONSE"` 与中文 `response` |
 | 打开窗帘 | `control_device` | `{"entity":"窗帘","action":"open"}` | 映射 `cover.open_cover` |
 | 打开大门门锁 | `control_device` | `{"entity":"大门门锁","action":"unlock"}` | 首次返回 `confirmation_required`，不执行 |
@@ -763,6 +764,7 @@ bash tests/run_local_test.sh
 
 | 版本 | 主要变化 |
 |---|---|
+| v1.16.2 | 空调风速支持百分比调节：`set_percentage` 在 climate 上按 0–100 映射到最近的手动 `fan_modes` 档位（自动/关闭不参与），仍可用 `set_fan_mode` 精确指定模式；`get_device_state` 关键属性新增 `fan_modes` |
 | v1.16.1 | 新增 `set_swing_mode` 空调摆风控制：按设备 `swing_modes` 设置上下/左右/关闭摆风，`get_device_state` 返回 `swing_modes` |
 | v1.16.0 | 新增 `set_effect` 灯效控制：支持按 `effect_list` 设置日光/月光等效果，`get_device_state` 返回 `effect`/`effect_list` |
 | v1.15.18 | 第十轮复核补丁：entity_id 拼音 `cheku` 无名称时仍判危；令牌容量满时拒绝新签发并返回 `confirm_capacity_exceeded`，不淘汰有效令牌 |

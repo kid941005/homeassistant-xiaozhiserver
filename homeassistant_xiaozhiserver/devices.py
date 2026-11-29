@@ -525,7 +525,7 @@ class DeviceService:
             open/close/stop/pause/continue/resume/play  按设备能力映射到对应服务
             lock/unlock        上锁 / 解锁（仅 lock）
             set_brightness     value=亮度百分比 0-100（仅 light，0 表示关闭）
-            set_percentage     value=风速百分比 0-100（fan）
+            set_percentage     value=风速百分比 0-100（fan 精确百分比；climate 映射到最近的手动风速档位）
             set_position       value=开合百分比 0-100（cover）
             set_hvac_mode      value=模式名（climate，如 heat/cool/auto）
             set_fan_mode       value=风速名（climate，如 low/high/auto）
@@ -587,7 +587,7 @@ class DeviceService:
                     "entity_id": eid, "domain": domain, "actions": allowed,
                     "hint": "control_device 只做常用动作封装；任意 HA 服务请用 call_service。",
                 }
-            sd, svc, extra = build_service(action_name, domain, value)
+            sd, svc, extra = build_service(action_name, domain, value, st.get("attributes"))
             validate_action_attributes(domain, extra, st.get("attributes"))
             payload = {"entity_id": eid}
             payload.update(extra)
@@ -784,7 +784,7 @@ class DeviceService:
                                    "message": "『" + _friendly_name(st) + "』不支持动作 " + action_name})
                     continue
                 try:
-                    sd, svc, extra = build_service(action_name, domain, value)
+                    sd, svc, extra = build_service(action_name, domain, value, st.get("attributes"))
                     validate_action_attributes(domain, extra, st.get("attributes"))
                 except HAError as exc:
                     errors.append({"entity": ref, "entity_id": eid, "code": exc.code,

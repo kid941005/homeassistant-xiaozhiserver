@@ -365,6 +365,13 @@ def check_filter_actions() -> None:
     check(no_swing == ["turn_on"], "未报告 swing_modes 的空调不暴露 set_swing_mode")
     empty_swing = _filter_actions("climate", ["turn_on", "set_swing_mode"], {"swing_modes": []})
     check(empty_swing == ["turn_on"], "swing_modes 为空时不暴露 set_swing_mode")
+    pct_climate = _filter_actions("climate", ["turn_on", "set_percentage"],
+                                  {"fan_modes": ["自动", "低", "中", "高"]})
+    check("set_percentage" in pct_climate, "有手动风速档位的空调暴露 set_percentage")
+    auto_only = _filter_actions("climate", ["turn_on", "set_percentage"], {"fan_modes": ["自动"]})
+    check(auto_only == ["turn_on"], "只有自动风速的空调不暴露 set_percentage")
+    no_fan_modes = _filter_actions("climate", ["turn_on", "set_percentage"], {})
+    check(no_fan_modes == ["turn_on"], "未报告 fan_modes 的空调不暴露 set_percentage")
 
 
 def check_invalid_number(value, action: str, label: str) -> None:
@@ -402,6 +409,26 @@ async def run() -> None:
         check(exc.code == "missing_value", "set_swing_mode 空模式被拒绝")
     else:
         raise AssertionError("set_swing_mode 空模式未被拒绝")
+    fan_attrs = {"fan_modes": ["自动", "低", "中", "高"]}
+    for pct, mode in ((0, "低"), (20, "低"), (40, "中"), (70, "高"), (100, "高")):
+        sd, svc, extra = build_service("set_percentage", "climate", pct, fan_attrs)
+        check((sd, svc, extra) == ("climate", "set_fan_mode", {"fan_mode": mode}),
+              "climate set_percentage " + str(pct) + "% 映射到 " + mode)
+    sd, svc, extra = build_service("set_percentage", "fan", 50)
+    check((sd, svc, extra) == ("fan", "set_percentage", {"percentage": 50}),
+          "fan set_percentage 仍走精确百分比")
+    try:
+        build_service("set_percentage", "climate", 50, {"fan_modes": ["自动"]})
+    except HAError as exc:
+        check(exc.code == "invalid_value", "只有自动档的空调拒绝百分比调节")
+    else:
+        raise AssertionError("只有自动档的空调未拒绝百分比调节")
+    try:
+        build_service("set_percentage", "climate", 50, {})
+    except HAError as exc:
+        check(exc.code == "invalid_value", "缺少 fan_modes 的空调拒绝百分比调节")
+    else:
+        raise AssertionError("缺少 fan_modes 的空调未拒绝百分比调节")
     for cn_name in ("主卧窗", "厨房门", "阳台门", "入户门", "庭院门",
                     "停车场道闸", "小区闸机", "起落杆"):
         check(_danger_flags("cover.x", {"friendly_name": cn_name})[0],

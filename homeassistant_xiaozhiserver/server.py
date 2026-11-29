@@ -38,6 +38,7 @@ mcp = MCPServer(
         "value 用于亮度/音量/温度/灯效等，控制后自动回读校验状态与属性）；"
         "灯具的日光/月光等效果用 set_effect，value 传设备 effect_list 中的名称；"
         "空调摆风用 set_swing_mode，value 传设备 swing_modes 中的名称（如 vertical/off）；"
+        "空调风速也可用 set_percentage，value 传 0-100，会映射到设备最近的手动风速档位；"
         "对 lock、alarm_control_panel 以及车库门/门窗类 cover 等危险设备的操作会先返回 "
         "confirmation_required 与 confirm_token；必须让用户明确确认后，带 confirm_token 再调用一次；"
         "需要执行上述未覆盖的任意 HA 服务时用 call_service（服务名 + 参数 JSON）；"
@@ -232,7 +233,7 @@ async def control_device(entity: str, action: str, value: Optional[Any] = None,
         open/close/stop/pause/continue/resume/play  按设备能力映射到对应服务
         lock/unlock        上锁 / 解锁（仅 lock）
         set_brightness     value=亮度百分比 0-100（仅 light，0 表示关闭）
-        set_percentage     value=百分比 0-100（fan）
+        set_percentage     value=百分比 0-100（fan 精确百分比；climate 映射到最近的手动风速档位）
         set_position       value=位置百分比 0-100（cover）
         set_volume         value=音量百分比 0-100（media_player）
         volume_mute/volume_unmute  静音/取消静音

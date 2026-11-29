@@ -4,6 +4,15 @@
 
 发布说明与镜像信息见 [GitHub Releases](https://github.com/kid941005/homeassistant-xiaozhiserver/releases)。
 
+## [1.16.2] - 2026-11-29
+
+### 新增
+- 空调风速支持百分比调节：`set_percentage` 在 climate 上把 0–100 映射到设备最近的手动 `fan_modes` 档位（自动/关闭不参与），下发 `climate.set_fan_mode`；仍可用 `set_fan_mode` 精确指定模式。
+- `get_device_state` 关键属性新增 `fan_modes`；`actions` 仅在存在手动风速档位时暴露 climate 的 `set_percentage`。
+
+### 测试
+- 新增 climate 百分比到档位映射（0/20/40/70/100）、仅自动档/缺少 fan_modes 拒绝、fan 精确百分比不回归、能力过滤回归。
+
 ## [1.16.1] - 2026-11-29
 
 ### 新增
